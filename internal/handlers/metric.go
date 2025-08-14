@@ -48,6 +48,7 @@ func (h *MetricHandler) CreateMetric(c *gin.Context) {
 		TargetURL:    req.TargetURL,
 		Interval:     req.Interval,
 		DataTemplate: req.DataTemplate,
+		Headers:      req.Headers,
 		IsActive:     true,
 	}
 

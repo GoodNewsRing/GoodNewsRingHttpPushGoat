@@ -90,8 +90,14 @@
                     </div>
                     <div class="form-group">
                         <label for="dataTemplate">数据模板(JSON):</label>
-                        <textarea id="dataTemplate" name="data_template" rows="4" 
+                        <textarea id="dataTemplate" name="data_template" rows="4"
                                   placeholder='{"metric_type": "growth", "category": "user"}'></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label for="headers">HTTP头部(JSON):</label>
+                        <textarea id="headers" name="headers" rows="3"
+                                  placeholder='{"X-API-Token": "your-token-here", "Authorization": "Bearer token"}'></textarea>
+                        <small class="form-help">可选：自定义HTTP请求头部，JSON格式</small>
                     </div>
                     <div class="form-actions">
                         <button type="submit" class="btn btn-primary">

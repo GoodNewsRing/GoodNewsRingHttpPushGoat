@@ -179,6 +179,9 @@ func (ps *PusherService) UpdateMetric(metricID string, req *models.UpdateMetricR
 	if req.DataTemplate != nil {
 		metric.DataTemplate = req.DataTemplate
 	}
+	if req.Headers != nil {
+		metric.Headers = req.Headers
+	}
 	if req.IsActive != nil {
 		metric.IsActive = *req.IsActive
 	}
@@ -232,8 +235,23 @@ func (ps *PusherService) pushMetric(metric *models.Metric) {
 		return
 	}
 
+	// 创建HTTP请求
+	req, err := http.NewRequest("POST", metric.TargetURL, bytes.NewBuffer(jsonData))
+	if err != nil {
+		ps.updateError(metric.ID, fmt.Sprintf("创建HTTP请求失败: %v", err))
+		return
+	}
+
+	// 设置默认头部
+	req.Header.Set("Content-Type", "application/json")
+
+	// 设置自定义头部
+	for key, value := range metric.Headers {
+		req.Header.Set(key, value)
+	}
+
 	// 发送HTTP请求
-	resp, err := ps.httpClient.Post(metric.TargetURL, "application/json", bytes.NewBuffer(jsonData))
+	resp, err := ps.httpClient.Do(req)
 	if err != nil {
 		ps.updateError(metric.ID, fmt.Sprintf("HTTP请求失败: %v", err))
 		return

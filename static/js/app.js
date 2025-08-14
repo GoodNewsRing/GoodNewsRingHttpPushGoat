@@ -221,7 +221,8 @@ class MetricPusherApp {
             name: formData.get('name'),
             target_url: formData.get('target_url'),
             interval: parseInt(formData.get('interval')),
-            data_template: {}
+            data_template: {},
+            headers: {}
         };
 
         // 解析数据模板
@@ -231,6 +232,17 @@ class MetricPusherApp {
                 data.data_template = JSON.parse(templateStr);
             } catch (error) {
                 this.addLog('数据模板JSON格式错误', 'error');
+                return;
+            }
+        }
+
+        // 解析HTTP头部
+        const headersStr = formData.get('headers');
+        if (headersStr.trim()) {
+            try {
+                data.headers = JSON.parse(headersStr);
+            } catch (error) {
+                this.addLog('HTTP头部JSON格式错误', 'error');
                 return;
             }
         }
