@@ -59,11 +59,12 @@ RUN mkdir -p /app/data /app/logs && \
 USER appuser
 
 # 暴露端口 (默认8081，可通过环境变量配置)
-EXPOSE 8081
+# 进程实际监听 62570（SERVER_PORT 默认值，deploy.sh 映射 58309:62570）。
+EXPOSE 62570
 
 # 健康检查
 HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
-    CMD wget --no-verbose --tries=1 --spider http://localhost:8081/api/health || exit 1
+    CMD wget --no-verbose --tries=1 --spider http://localhost:62570/api/health || exit 1
 
 # 启动应用
 CMD ["./goodnewsring-pushgoat"]

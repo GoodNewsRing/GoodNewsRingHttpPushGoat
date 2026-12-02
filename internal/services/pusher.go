@@ -173,8 +173,8 @@ func (ps *PusherService) UpdateMetric(metricID string, req *models.UpdateMetricR
 	if req.TargetURL != "" {
 		metric.TargetURL = req.TargetURL
 	}
-	if req.Interval > 0 {
-		metric.Interval = req.Interval
+	if req.Interval != nil && *req.Interval > 0 {
+		metric.Interval = *req.Interval
 	}
 	if req.DataTemplate != nil {
 		metric.DataTemplate = req.DataTemplate

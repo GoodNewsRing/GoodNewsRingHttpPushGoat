@@ -15,12 +15,12 @@
 *.dylib
 *.test
 *.out
-main
-server
-app
-cmd/*/main
-cmd/*/server
-cmd/*/app
+# 只忽略仓库根目录下的二进制产物。
+# 之前的写法（裸 `main` / `server` / `app` 以及 `cmd/*/main`）会把 cmd/server/ 整个目录忽略掉，
+# 导致 cmd/server/main.go 从来没被提交，Dockerfile 在干净检出时编译必失败。
+/main
+/server
+/app
 
 # Go 工作区文件
 go.work

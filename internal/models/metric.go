@@ -49,10 +49,13 @@ type CreateMetricRequest struct {
 }
 
 // UpdateMetricRequest 更新指标请求
+//
+// 各字段都是指针：只更新请求里出现的字段，未出现的保持原值。Interval 用
+// min=1 校验，若它不是指针，只改名字的局部更新会因为 Interval 缺省为 0 被拒。
 type UpdateMetricRequest struct {
 	Name         string                 `json:"name"`
 	TargetURL    string                 `json:"target_url"`
-	Interval     int                    `json:"interval" binding:"min=1"`
+	Interval     *int                   `json:"interval" binding:"omitempty,min=1"`
 	DataTemplate map[string]interface{} `json:"data_template"`
 	Headers      map[string]string      `json:"headers"`
 	IsActive     *bool                  `json:"is_active"`
