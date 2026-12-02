@@ -1,0 +1,122 @@
+name: ghcr
+
+# 构建 PushGoat 靶场镜像并推送到 GHCR。
+#
+# 为什么不用别的方案：仓库在 GitHub 上，Actions 自带的 GITHUB_TOKEN 只要声明
+# packages: write 就能推 ghcr.io/goodnewsring/goodnewsring-pushgoat，不用放仓库密码。
+#
+# 标签策略（按 git tag 发布）：
+#   v1.2.3        -> 1.2.3 / 1.2 / latest
+#   v1.2.3-rc.1   -> 只出 1.2.3-rc.1，不动 latest
+#   main / PR     -> 只校验构建，不推送
+#
+# 用法：打 tag 即发布
+#   git tag v1.2.3 && git push origin v1.2.3
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ghcr-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: goodnewsring/goodnewsring-pushgoat
+  KEEP_VERSIONS: 3
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+          cache-dependency-path: go.sum
+
+      # cmd/server/main.go 曾经因为 .gitignore 过宽而从未提交，干净检出时这里会直接失败，
+      # 让问题在 CI 阶段暴露而不是等到 Docker 构建。
+      - name: go vet
+        run: go vet ./...
+
+      - name: go test
+        run: go test ./...
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: log in to GHCR
+        if: github.event_name != 'pull_request'
+        uses: docker/login-action@v4
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: image metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') && !contains(github.ref_name, '-') }}
+
+      - name: build and push
+        id: build
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: verify the published image
+        if: github.event_name != 'pull_request'
+        env:
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          set -euo pipefail
+          docker pull "$IMAGE:$VERSION"
+          # 进程监听 62570（不是曾经写错的 8081），健康检查必须打这个端口。
+          docker run -d --name verify -p 62570:62570 "$IMAGE:$VERSION"
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:62570/api/health >/dev/null; then
+              echo "health check passed"; break
+            fi
+            [ "$i" -eq 30 ] && { docker logs verify; exit 1; }
+            sleep 2
+          done
+          docker rm -f verify
+
+  retain:
+    name: retain 3 versions
+    needs: image
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/delete-package-versions@v5
+        with:
+          owner: GoodNewsRing
+          package-name: goodnewsring-pushgoat
+          package-type: container
+          min-versions-to-keep: ${{ env.KEEP_VERSIONS }}
